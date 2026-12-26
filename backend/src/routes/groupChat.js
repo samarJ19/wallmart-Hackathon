@@ -1,5 +1,6 @@
 const express = require("express");
-const { requireAuth, getAuth } = require("@clerk/express");
+const { getAuth } = require("@clerk/express");
+const { requireAuth } = require("../middleware/auth");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");

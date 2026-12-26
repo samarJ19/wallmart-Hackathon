@@ -1,7 +1,9 @@
 const express = require("express");
-const { getAuth, requireAuth } = require("@clerk/express");
+const { getAuth } = require("@clerk/express");
+const { requireAuth } = require("../middleware/auth");
 
 const { asyncHandler } = require("../utils/helpers");
+const { ForbiddenError, UnauthorizedError } = require("../errors/AppError");
 
 const router = express.Router();
 
@@ -76,10 +78,15 @@ router.post(
   })
 );
 
+// Used by the ML recommendation service. Protected by INTERNAL_API_KEY when it is set.
 router.get(
   "/interactions/all",
   asyncHandler(async (req, res) => {
-    const { limit = 50, offset = 0 } = req.query;
+    if (process.env.INTERNAL_API_KEY && req.get("x-api-key") !== process.env.INTERNAL_API_KEY) {
+      throw new UnauthorizedError("Invalid API key");
+    }
+
+    const { limit = 10000, offset = 0 } = req.query;
     const interactions = await req.prisma.userInteraction.findMany({
       include: {
         product: {
@@ -139,7 +146,12 @@ router.get(
   asyncHandler(async (req, res) => {
     const requestedUserId = req.params.userId;
     const authUserId = getClerkUserId(req);
-    const user = await req.services.user.getUser(requestedUserId === authUserId ? authUserId : requestedUserId);
+
+    if (requestedUserId !== authUserId) {
+      throw new ForbiddenError("You can only view your own interactions");
+    }
+
+    const user = await req.services.user.getUser(authUserId);
 
     const interactions = await req.prisma.userInteraction.findMany({
       where: { userId: user.id },

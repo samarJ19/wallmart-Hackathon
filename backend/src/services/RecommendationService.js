@@ -4,40 +4,37 @@ const { ExternalServiceError } = require('../errors/AppError');
 const { retryAsync } = require('../utils/helpers');
 
 class RecommendationService {
-  constructor(prisma) {
+  constructor(prisma, mlServiceUrl) {
     this.prisma = prisma;
-    this.mlServiceUrl = process.env.ML_SERVICE_URL || 'http://localhost:8000';
+    this.mlServiceUrl = mlServiceUrl;
     this.maxRetries = 3;
   }
 
   // Get recommendations for user
   async getRecommendations(userId) {
     try {
-      // Check interaction count to determine if cold start
-      const interactionCount = await this.prisma.userInteraction.count({
-        where: { userId },
-      });
-
-      const endpoint = interactionCount < 3 
-        ? `${this.mlServiceUrl}/recommend/${userId}/cold_start`
-        : `${this.mlServiceUrl}/recommend/${userId}`;
+      // The ML service decides between cold start and personalized strategies
+      const endpoint = `${this.mlServiceUrl}/api/recommend/${encodeURIComponent(userId)}`;
 
       logger.debug('Fetching recommendations', { userId, endpoint });
 
       const response = await retryAsync(
-        () => axios.get(endpoint, { timeout: 5000 }),
+        () => axios.get(endpoint, { params: { n_products: 10 }, timeout: 5000 }),
         this.maxRetries,
         1000
       );
 
       if (response.data && response.data.recommendations) {
         logger.info('Recommendations fetched successfully', { userId });
-        return response.data.recommendations;
+        return response.data.recommendations.map((p) => ({
+          ...p,
+          arEnabled: p.arEnabled ?? p.ar_enabled ?? false,
+        }));
       }
 
       throw new ExternalServiceError('ML', 'Invalid response format');
     } catch (error) {
-      logger.warn('ML service failed, falling back to popular products', error.message);
+      logger.warn('ML service failed, falling back to popular products', { error: error.message });
       return this._getFallbackRecommendations();
     }
   }
@@ -47,7 +44,7 @@ class RecommendationService {
     try {
       await retryAsync(
         () => axios.post(
-          `${this.mlServiceUrl}/feedback/record`,
+          `${this.mlServiceUrl}/api/feedback`,
           { user_id: userId, product_id: productId, action, reward },
           { headers: { 'Content-Type': 'application/json' }, timeout: 3000 }
         ),
@@ -57,7 +54,7 @@ class RecommendationService {
 
       logger.debug('Feedback sent to ML service', { userId, productId, action });
     } catch (error) {
-      logger.warn('Failed to send feedback to ML service', error.message);
+      logger.warn('Failed to send feedback to ML service', { error: error.message });
       // Don't throw - this is a non-critical operation
     }
   }

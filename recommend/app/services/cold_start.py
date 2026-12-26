@@ -6,7 +6,7 @@ import logging
 from typing import List, Dict, Optional
 import numpy as np
 
-from models.data_models import Product
+from models.data_models import Product, UserInteraction
 from utils.helpers import get_price_bucket
 
 logger = logging.getLogger(__name__)
@@ -20,8 +20,22 @@ class ColdStartRecommender:
     
     def __init__(self, products: Dict[str, Product]):
         self.products = products
+        self._popularity: Dict[str, float] = {}
         self._product_scores = self._calculate_product_scores()
     
+    def update_popularity(self, interactions: List[UserInteraction]) -> None:
+        """Rank products by total positive reward across all users"""
+        totals: Dict[str, float] = {}
+        for interaction in interactions:
+            if interaction.reward > 0:
+                totals[interaction.product_id] = totals.get(interaction.product_id, 0.0) + interaction.reward
+
+        max_total = max(totals.values()) if totals else 0.0
+        self._popularity = {
+            pid: total / max_total for pid, total in totals.items()
+        } if max_total > 0 else {}
+        self._product_scores = self._calculate_product_scores()
+
     def _calculate_product_scores(self) -> Dict[str, float]:
         """
         Calculate content-based scores for all products.
@@ -46,11 +60,11 @@ class ColdStartRecommender:
             # Normalize review count (0-1)
             review_score = (product.review_count / max_reviews) if max_reviews > 0 else 0
             
-            # Combined score with weights
-            # 50% from rating, 40% from reviews, 10% from availability
+            # Combined score: rating, reviews, interaction popularity, base availability
             score = (
-                0.5 * rating_score +
-                0.4 * review_score +
+                0.3 * rating_score +
+                0.2 * review_score +
+                0.4 * self._popularity.get(product_id, 0.0) +
                 0.1  # Base score for availability
             )
             

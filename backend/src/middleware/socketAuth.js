@@ -3,7 +3,7 @@ const prisma = require('../config/prisma');
 const logger = require('../utils/logger');
 
 // Socket.IO Authentication Middleware using @clerk/backend
-const socketAuth = async (socket, next) => {
+const socketAuth = (authorizedParties) => async (socket, next) => {
   try {
     const token = socket.handshake.auth.token;
     if (!token) {
@@ -12,8 +12,7 @@ const socketAuth = async (socket, next) => {
     // Verify the session token using Clerk's backend SDK
     const sessionClaims = await verifyToken(token, {
       secretKey: process.env.CLERK_SECRET_KEY,
-      // Optional: specify authorized parties (your frontend domains)
-      authorizedParties: [process.env.CLERK_AUTHORIZED_PARTY || 'localhost:5173']
+      authorizedParties,
     });
 
     if (!sessionClaims || !sessionClaims.sub) {

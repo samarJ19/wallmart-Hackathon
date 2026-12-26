@@ -5,13 +5,24 @@ from fastapi import APIRouter, HTTPException, Query
 import logging
 from typing import Optional, List
 
-from models import FeedbackRequest, RecommendationResponse, StatsResponse
+from datetime import datetime
+
+from models import FeedbackRequest, RecommendationResponse, StatsResponse, UserInteraction
 from services import RecommendationEngine
 from services.backend_client import BackendClient
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["recommendations"])
+
+ACTION_REWARDS = {
+    "view": 0.1,
+    "tick": 1.0,
+    "cross": -1.0,
+    "cart_add": 2.0,
+    "purchase": 5.0,
+    "ar_view": 1.5,
+}
 
 
 # Global references (will be set from main.py)
@@ -91,30 +102,32 @@ async def record_feedback(feedback: FeedbackRequest) -> dict:
     
     Actions: 'view', 'tick', 'cross', 'cart_add', 'purchase', 'ar_view'
     """
-    if backend_client is None:
-        raise HTTPException(status_code=503, detail="Backend client not initialized")
+    if recommendation_engine is None:
+        raise HTTPException(status_code=503, detail="Recommendation engine not initialized")
     
-    try:
-        success = await backend_client.record_feedback(
+    if feedback.action not in ACTION_REWARDS:
+        raise HTTPException(status_code=422, detail=f"Invalid action: {feedback.action}")
+    
+    reward = feedback.reward if feedback.reward is not None else ACTION_REWARDS[feedback.action]
+    
+    # The backend already persists interactions; here we only update in-memory learning
+    recommendation_engine.personalization_engine.record_interaction(
+        UserInteraction(
+            id=f"{feedback.user_id}:{feedback.product_id}:{datetime.now().timestamp()}",
             user_id=feedback.user_id,
             product_id=feedback.product_id,
-            action=feedback.action
+            action=feedback.action,
+            reward=reward,
         )
-        
-        if not success:
-            raise HTTPException(status_code=500, detail="Failed to record feedback")
-        
-        return {
-            "status": "success",
-            "message": "Feedback recorded successfully",
-            "user_id": feedback.user_id,
-            "product_id": feedback.product_id,
-            "action": feedback.action
-        }
+    )
     
-    except Exception as e:
-        logger.error(f"Error recording feedback: {e}")
-        raise HTTPException(status_code=500, detail="Error recording feedback")
+    return {
+        "status": "success",
+        "message": "Feedback recorded successfully",
+        "user_id": feedback.user_id,
+        "product_id": feedback.product_id,
+        "action": feedback.action
+    }
 
 
 @router.get("/stats")

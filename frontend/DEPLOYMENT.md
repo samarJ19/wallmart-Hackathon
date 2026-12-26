@@ -46,7 +46,7 @@ vercel --prod
 - **Development**: `VITE_BACKEND_URL = http://localhost:3000`
 - **Production**: `VITE_BACKEND_URL = https://your-render-backend.onrender.com`
 
-The backend URL should match your Render deployment URL.
+The backend URL serves both REST and Socket.io. Use the deployed Express origin, enable WebSocket forwarding on the host, and include the Vercel frontend origin in Express's `FRONTEND_URL` and any `CLERK_AUTHORIZED_PARTY` override.
 
 ### Client-Side Routing
 The `vercel.json` configuration ensures that:

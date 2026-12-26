@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { UserButton, useUser } from "@clerk/clerk-react";
+import { SignedIn, SignedOut, UserButton, useUser } from "@clerk/clerk-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingCart, Home, User, Store, Heart, UserPlus } from "lucide-react";
@@ -105,16 +105,23 @@ const Layout = ({ children }: LayoutProps) => {
               {/* User button from Clerk */}
               <div className="flex items-center space-x-2">
                 <span className="text-sm text-gray-600">
-                  Hi, {user?.firstName || "User"}
+                  Hi, {user?.firstName || "user"}
                 </span>
-                <UserButton
-                  afterSignOutUrl="/sign-in"
-                  appearance={{
-                    elements: {
-                      avatarBox: "h-8 w-8",
-                    },
-                  }}
-                />
+                <SignedIn>
+                  <UserButton
+                    afterSignOutUrl="/sign-in"
+                    appearance={{
+                      elements: {
+                        avatarBox: "h-8 w-8",
+                      },
+                    }}
+                  />
+                </SignedIn>
+                <SignedOut>
+                  <Link to="/sign-in">
+                    <Button size="sm">Login</Button>
+                  </Link>
+                </SignedOut>
               </div>
             </div>
           </div>

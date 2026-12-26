@@ -21,6 +21,7 @@ class PersonalizationEngine:
     def __init__(self, products: Dict[str, Product]):
         self.products = products
         self.user_preferences: Dict[str, UserPreferences] = {}
+        self.user_interactions: Dict[str, List[UserInteraction]] = {}
     
     def update_from_interactions(self, interactions: List[UserInteraction]) -> None:
         """
@@ -38,7 +39,14 @@ class PersonalizationEngine:
         
         # Update each user's preferences
         for user_id, user_interaction_list in user_interactions.items():
+            self.user_interactions[user_id] = list(user_interaction_list)
             self._update_user_preferences(user_id, user_interaction_list)
+
+    def record_interaction(self, interaction: UserInteraction) -> None:
+        """Add a single new interaction and refresh that user's preferences"""
+        history = self.user_interactions.setdefault(interaction.user_id, [])
+        history.append(interaction)
+        self._update_user_preferences(interaction.user_id, history)
     
     def _update_user_preferences(
         self,

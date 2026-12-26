@@ -1,5 +1,6 @@
 const express = require("express");
-const { getAuth, requireAuth } = require("@clerk/express");
+const { getAuth } = require("@clerk/express");
+const { requireAuth } = require("../middleware/auth");
 
 const { asyncHandler } = require("../utils/helpers");
 

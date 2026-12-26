@@ -1,6 +1,7 @@
 const express = require("express");
 const router = express.Router();
-const { getAuth, requireAuth } = require("@clerk/express");
+const { getAuth } = require("@clerk/express");
+const { requireAuth } = require("../middleware/auth");
 const { asyncHandler } = require("../utils/helpers");
 const { validateQuery, validateParams, validationRules } = require("../middleware/validation");
 const logger = require("../utils/logger");
@@ -8,7 +9,6 @@ const logger = require("../utils/logger");
 // GET /api/products - Get all products
 router.get(
   "/",
-  requireAuth(),
   validateQuery({
     page: validationRules.page,
     limit: validationRules.limit,

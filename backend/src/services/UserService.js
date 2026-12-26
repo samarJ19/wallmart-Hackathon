@@ -11,13 +11,25 @@ class UserService {
   async getUser(clerkId, options = {}) {
     const where = { clerkId };
     
-    const user = await this.prisma.user.findUnique({
+    let user = await this.prisma.user.findUnique({
       where,
       include: {
         interactions: options.includeInteractions ? { orderBy: { createdAt: 'desc' }, take: 50 } : undefined,
         orders: options.includeOrders ? { include: { orderItems: { include: { product: true } } }, orderBy: { createdAt: 'desc' } } : undefined,
       },
     });
+
+    if (!user) {
+      // First request from a Clerk user who has not been synced yet
+      await this.syncUser(clerkId);
+      user = await this.prisma.user.findUnique({
+        where,
+        include: {
+          interactions: options.includeInteractions ? { orderBy: { createdAt: 'desc' }, take: 50 } : undefined,
+          orders: options.includeOrders ? { include: { orderItems: { include: { product: true } } }, orderBy: { createdAt: 'desc' } } : undefined,
+        },
+      });
+    }
 
     if (!user) {
       throw new NotFoundError('User');

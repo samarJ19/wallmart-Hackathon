@@ -55,7 +55,7 @@ export default function Home() {
     async function getProduct() {
       try {
         setLoading(true);
-        const res = await api.get("api/products/genproducts");
+        const res = await api.get("api/products/");
         setProducts(Array.isArray(res.data.products) ? res.data.products : []);
       } catch (createError) {
         console.error(

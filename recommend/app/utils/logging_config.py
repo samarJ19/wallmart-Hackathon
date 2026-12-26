@@ -9,7 +9,7 @@ from config import Config
 
 def setup_logging():
     """Configure logging for the application"""
-    log_level = getattr(logging, Config.LOG_LEVEL, logging.INFO)
+    log_level = getattr(logging, Config.LOG_LEVEL.upper(), logging.INFO)
     
     # Create logger
     logger = logging.getLogger()

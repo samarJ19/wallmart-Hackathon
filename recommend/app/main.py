@@ -67,6 +67,7 @@ async def initialize_services() -> bool:
         
         # Initialize cold start recommender
         cold_start_recommender = ColdStartRecommender(backend_client.get_all_products())
+        cold_start_recommender.update_popularity(interactions)
         logger.info("Cold start recommender initialized")
         
         # Initialize recommendation engine
@@ -99,7 +100,7 @@ async def retry_initialization():
     while retry_count < Config.MAX_INIT_RETRIES:
         success = await initialize_services()
         if success:
-            break
+            return
         
         retry_count += 1
         logger.warning(f"Initialization failed, retrying in {delay}s... (attempt {retry_count}/{Config.MAX_INIT_RETRIES})")
@@ -107,6 +108,8 @@ async def retry_initialization():
         
         # Exponential backoff with cap
         delay = min(delay * 2, Config.MAX_RETRY_DELAY)
+    
+    logger.error("Giving up initialization after %d attempts", Config.MAX_INIT_RETRIES)
 
 
 @asynccontextmanager
@@ -117,12 +120,16 @@ async def lifespan(app: FastAPI):
     """
     # Startup
     logger.info(f"Starting recommendation service (Environment: {Config.ENVIRONMENT})")
-    await retry_initialization()
+    # Run in the background so the server accepts requests (and passes
+    # platform health checks) while the backend is still starting up
+    global initialization_task
+    initialization_task = asyncio.create_task(retry_initialization())
     
-    # Keep service running
     yield
     
     # Shutdown
+    if initialization_task and not initialization_task.done():
+        initialization_task.cancel()
     logger.info("Shutting down recommendation service")
 
 
@@ -134,14 +141,14 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Configure CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=Config.ALLOWED_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# Express calls this service directly. Browser access requires an explicit allowlist.
+if Config.ALLOWED_ORIGINS:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=Config.ALLOWED_ORIGINS,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+    )
 
 # Include routes
 app.include_router(router)

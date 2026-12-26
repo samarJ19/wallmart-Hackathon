@@ -5,12 +5,12 @@ const RecommendationService = require("./RecommendationService");
 const GroupChatService = require("./GroupChatService");
 const SocketService = require("./socketService");
 
-const createServices = ({ prisma, io }) => {
+const createServices = ({ prisma, io, mlServiceUrl }) => {
   const services = {
     user: new UserService(prisma),
     product: new ProductService(prisma),
     cart: new CartService(prisma),
-    recommendation: new RecommendationService(prisma),
+    recommendation: new RecommendationService(prisma, mlServiceUrl),
     groupChat: new GroupChatService(prisma),
   };
 

@@ -5,6 +5,10 @@ import path from "path"
 import svgr from 'vite-plugin-svgr';
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    port: 5173,
+    strictPort: true,
+  },
   plugins: [tailwindcss(),react(),svgr({
       include: "**/*.svg",
     })],

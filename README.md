@@ -1,64 +1,78 @@
-# 🛒 AI-Integrated E-Commerce Platform
+# WallMart Sphere
 
-Walmart Hackathon Project 🛒⚡
-A high-performance, full-stack replica of the Walmart e-commerce homepage built for the Walmart Hackathon Challenge. This project demonstrates a responsive UI, modular component architecture, and a dedicated backend API for dynamic content delivery.
+WallMart Sphere is a shopping demo with a React storefront, an Express API, a FastAPI recommender, and group shopping over Socket.io. PostgreSQL stores the catalog, carts, activity, and chat history.
 
-🔗 Repository: https://github.com/samarJ19/wallmart-Hackathon
+## Local setup
 
-🚀 Overview
-This application recreates the core shopping experience of Walmart.com, focusing on speed, accessibility, and responsive design. It features a dynamic frontend that fetches real-time deals and category data from a custom Node.js backend.
+Use Node.js 22, Python 3.12, and Docker Compose v2. The Compose setup was checked with v2.27. For the fully containerized setup, Docker supplies Node.js and Python.
 
-Key Features
-Responsive Header: Fully functional search bar, department navigation, and cart integration.
+From the repository root, copy each template only if its destination does not exist. Keep any existing environment files and review the settings below.
 
-Dynamic Hero Section: Interactive banner showcasing top deals (e.g., "Deals for Days").
+```powershell
+foreach ($service in 'backend', 'frontend', 'recommend') {
+  if (!(Test-Path "$service/.env")) {
+    Copy-Item "$service/.env.example" "$service/.env"
+  }
+}
+```
 
-Product Feed: Reusable product cards with "Rollback" badges, ratings, and shipping info.
+- In `backend/.env`, set `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from the same Clerk development application. Put its publishable key in `frontend/.env` as `VITE_CLERK_PUBLISHABLE_KEY`.
+- Use `http://localhost:5173` in the browser. This matches Express CORS and the default Clerk authorized origin. If you use another origin, set `FRONTEND_URL` accordingly and update any explicit `CLERK_AUTHORIZED_PARTY` override. The frontend uses `VITE_BACKEND_URL` for both REST and sockets.
+- Set an `INTERNAL_API_KEY` in `backend/.env` and copy the same value to `BACKEND_API_KEY` in `recommend/.env`. Keep both files local. You can generate a value with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 
-Flash Deals: specialized section for time-sensitive offers.
+### Run with Docker
 
-Department Browser: Visual grid for navigating categories (Grocery, Electronics, Home, etc.).
+```powershell
+docker compose up --build --wait
+```
 
-Backend API: RESTful endpoints serving product and category data.
+Compose uses the `db`, `backend`, and `recommend` service names for internal traffic. It points Express at the local Compose database even if your host `backend/.env` points elsewhere. Published ports bind to loopback. The database uses development-only credentials and a named volume.
 
-🛠️ Tech Stack
-Frontend
-Framework: React (v18)
+To start the optional Redis process, run `docker compose --profile redis up -d --wait`. This profile provisions Redis for the real-time phase. The API still uses Socket.io's in-process adapter.
 
-Language: TypeScript (.tsx)
+### Run the apps on your machine
 
-Styling: Tailwind CSS
+Start only the database with `docker compose up -d --wait db`, or use an existing PostgreSQL instance you intend to use for local development. Check `DATABASE_URL` in `backend/.env` before starting Express. The template points at the Compose database through localhost.
 
-Icons: Lucide React
+Open three terminals. Run the following from the repository root, one block per terminal.
 
-Backend
-Runtime: Node.js
+```powershell
+Set-Location backend
+npm.cmd ci
+npm.cmd run dev
+```
 
-Framework: Express.js
+```powershell
+Set-Location recommend
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r app/requirements.txt
+.venv\Scripts\python.exe app/main.py
+```
 
-API: REST (JSON)
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
+```
 
-## 🛠️ How to Run the Project
+On macOS or Linux, use `npm`, `python3.12 -m venv .venv`, and `.venv/bin/python`.
 
-### 🔹 1. Clone the Repository
-```bash
-git clone https://github.com/samarJ19/wallmart-Hackathon.git
-cd wallmart-Hackathon
-cd backend
-npm install
-npm run dev
-cd recommend
-pip install fastapi pydantic numpy uvicorn
-python main2.py
-cd frontend
-npm install
-npm run dev
-├── backend/           # Node.js API + WebSocket logic
-├── frontend/          # React + TypeScript frontend
-├── recommend/         # FastAPI ML service
-├── README.md
-🤝 Contributors
-Samar Joshi – Fullstack Developer & AI Integration
-Shravika Jain - AI Systems Engineer 
-Jainam Singhai - Fullstack Developer
-Keshav Porwal - Fullstack Developer 
+## Verify startup
+
+```powershell
+curl.exe -i http://localhost:3000/health
+curl.exe -i http://localhost:3000/ready
+curl.exe -i http://localhost:8000/
+curl.exe -i http://localhost:8000/api/health
+```
+
+Open the storefront at `http://localhost:5173`. Express `/health` checks that the process can answer requests. `/ready` checks that it can query PostgreSQL and returns HTTP 503 if the database is unavailable. Python `/` checks its HTTP process and `/api/health` reports whether the catalog has been loaded.
+
+A new Compose volume starts with an empty database. Apply the schema and seed the catalog in the database phase before expecting product routes and recommendations to work. Compose does not mutate the schema at startup.
+
+## Contributors
+
+- Samar Joshi
+- Shravika Jain
+- Jainam Singhai
+- Keshav Porwal

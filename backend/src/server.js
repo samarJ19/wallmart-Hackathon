@@ -1,5 +1,9 @@
 const { createServer } = require("http");
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, "../.env") });
+
+const { readEnvironment } = require("./config/environment");
+const { port, host, frontendOrigins, authorizedParties, mlServiceUrl } = readEnvironment();
 
 const createApp = require("./app");
 const prisma = require("./config/prisma");
@@ -7,38 +11,46 @@ const { createServices } = require("./services");
 const { createSocketServer, registerSocketHandlers } = require("./sockets");
 const logger = require("./utils/logger");
 
-const PORT = process.env.PORT || 3000;
-const HOST = process.env.HOST || "0.0.0.0";
+const io = createSocketServer(frontendOrigins);
+const services = createServices({ prisma, io, mlServiceUrl });
+const app = createApp({ prisma, io, services, frontendOrigins, authorizedParties });
+const server = createServer(app);
 
-const server = createServer();
-const io = createSocketServer(server);
-const services = createServices({ prisma, io });
-const socketService = services.socket;
-const app = createApp({ prisma, io, services, socketService });
+io.attach(server);
+registerSocketHandlers({ io, services, authorizedParties });
 
-server.on("request", app);
-registerSocketHandlers({ io, services });
-
+let shuttingDown = false;
 const gracefulShutdown = async (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
   logger.info(`${signal} received, shutting down gracefully...`);
 
-  try {
-    io.close();
-    await prisma.$disconnect();
-    logger.info("Resources cleaned up successfully");
-  } catch (error) {
-    logger.error("Error during shutdown", error);
-  }
-
-  server.close(() => {
-    logger.info("Server closed");
-    process.exit(0);
-  });
-
-  setTimeout(() => {
+  const deadline = setTimeout(() => {
     logger.error("Forced shutdown after timeout");
     process.exit(1);
   }, 10000);
+  deadline.unref();
+
+  try {
+    // Socket.io owns closing the attached HTTP server.
+    await new Promise((resolve, reject) => {
+      io.close((error) => error ? reject(error) : resolve()).catch(reject);
+    });
+  } catch (error) {
+    logger.error("Error closing HTTP and Socket.io", error);
+    process.exitCode = 1;
+  }
+
+  try {
+    await prisma.$disconnect();
+  } catch (error) {
+    logger.error("Error disconnecting Prisma", error);
+    process.exitCode = 1;
+  } finally {
+    clearTimeout(deadline);
+  }
+
+  logger.info("Server shutdown complete");
 };
 
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
@@ -48,10 +60,8 @@ process.on("unhandledRejection", (reason, promise) => {
   logger.error("Unhandled Rejection at:", promise, "reason:", reason);
 });
 
-server.listen(PORT, HOST, () => {
-  logger.info(`Server running on port ${PORT}`);
-  logger.info("Database connected");
-  logger.info("Socket.IO initialized");
+server.listen(port, host, () => {
+  logger.info(`Server listening on ${host}:${port}. Database readiness is available at /ready.`);
 });
 
 module.exports = { app, server, prisma, io, services };

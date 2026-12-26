@@ -4,21 +4,25 @@ const { socketAuth } = require("../middleware/socketAuth");
 const logger = require("../utils/logger");
 const registerGroupChatHandlers = require("./groupChatHandlers");
 
-const createSocketServer = (server) => {
-  return new Server(server, {
+const createSocketServer = (frontendOrigins) => {
+  return new Server({
     cors: {
-      origin: process.env.FRONTEND_URL || "http://localhost:5173",
+      origin: frontendOrigins,
       methods: ["GET", "POST"],
       credentials: true,
+    },
+    allowRequest: (req, callback) => {
+      const origin = req.headers.origin;
+      callback(null, !origin || frontendOrigins.includes(origin));
     },
     transports: ["websocket", "polling"],
   });
 };
 
-const registerSocketHandlers = ({ io, services }) => {
+const registerSocketHandlers = ({ io, services, authorizedParties }) => {
   const socketService = services.socket;
 
-  io.use(socketAuth);
+  io.use(socketAuth(authorizedParties));
 
   io.on("connection", async (socket) => {
     const userId = socket.userId;

@@ -3,6 +3,15 @@ Configuration management for the recommendation service.
 Centralized configuration from environment variables.
 """
 import os
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+except ImportError:
+    pass
+
 from typing import List
 from enum import Enum
 
@@ -26,8 +35,9 @@ class Config:
     HOST = os.getenv("HOST", "0.0.0.0")
     
     # Backend Integration
-    BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:3000")
+    BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:3000").rstrip("/")
     BACKEND_TIMEOUT = int(os.getenv("BACKEND_TIMEOUT", "30"))
+    BACKEND_API_KEY = os.getenv("BACKEND_API_KEY", "")  # Matches INTERNAL_API_KEY on the backend
     
     # Initialization & Retries
     MAX_INIT_RETRIES = int(os.getenv("MAX_INIT_RETRIES", "10"))
@@ -35,14 +45,14 @@ class Config:
     MAX_RETRY_DELAY = int(os.getenv("MAX_RETRY_DELAY", "60"))
     
     # CORS
-    ALLOWED_ORIGINS: List[str] = (
-        os.getenv("ALLOWED_ORIGINS", "*").split(",")
-        if ENVIRONMENT == Environment.PRODUCTION
-        else ["*"]
-    )
+    ALLOWED_ORIGINS: List[str] = [
+        origin.strip().rstrip("/")
+        for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
+        if origin.strip() and origin.strip() != "*"
+    ]
     
     # Logging
-    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO" if ENVIRONMENT == "production" else "DEBUG")
+    LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO" if ENVIRONMENT == "production" else "DEBUG").upper()
     
     # Recommendation Engine
     DEFAULT_RECOMMENDATION_COUNT = int(os.getenv("DEFAULT_RECOMMENDATION_COUNT", "5"))

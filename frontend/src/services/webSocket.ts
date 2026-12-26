@@ -1,5 +1,6 @@
 import type { CartItem } from '@/types';
 import { io, Socket } from 'socket.io-client';
+import { backendUrl } from '@/config';
 
 interface User {
   id: string;
@@ -69,7 +70,7 @@ class WebSocketService {
   private cartShareStoppedHandlers: CartShareStoppedHandler[] = [];
   private cartShareUpdatedHandlers: CartShareUpdatedHandler[] = [];
 
-  constructor(serverUrl: string = 'http://localhost:3000') {
+  constructor(serverUrl: string = backendUrl) {
     this.serverUrl = serverUrl;
   }
 

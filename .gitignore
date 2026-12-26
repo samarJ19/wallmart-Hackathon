@@ -11,6 +11,8 @@ __pycache__/
 **/.env
 .env.*
 **/.env.*
+!.env.example
+!**/.env.example
 
 # Python bytecode
 *.py[cod]
@@ -18,5 +20,6 @@ __pycache__/
 
 # Virtual environments
 venv/
+.venv/
 .env/
 env/

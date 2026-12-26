@@ -27,6 +27,7 @@ class BackendClient:
         self.products_cache = InMemoryCache()
         self.interactions_cache = InMemoryCache()
         self.is_connected = False
+        self.headers = {"x-api-key": Config.BACKEND_API_KEY} if Config.BACKEND_API_KEY else {}  
         self.products: Dict[str, Product] = {}
         self.all_interactions: List[UserInteraction] = []
     
@@ -59,7 +60,8 @@ class BackendClient:
         """Fetch and parse products from backend API"""
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.get(f"{self.backend_url}/api/products/categories/list")
+                response = await client.get(f"{self.backend_url}/api/products/categories/list") #hiting wrong endpoint
+                #based on functional requirement, we either have to add the above route or change it to an existing route.
                 response.raise_for_status()
                 
                 data = response.json()
@@ -89,7 +91,7 @@ class BackendClient:
                 
                 return all_products
                 
-        except httpx.RequestError as e:
+        except httpx.HTTPError as e:
             logger.error(f"Failed to fetch from backend: {e}")
             return {}
     
@@ -100,11 +102,11 @@ class BackendClient:
         """
         try:
             async with httpx.AsyncClient(timeout=self.timeout) as client:
-                endpoint = f"{self.backend_url}/api/interactions"
-                if user_id:
-                    endpoint += f"?userId={user_id}"
+                endpoint = f"{self.backend_url}/api/users/interactions/all"
                 
-                response = await client.get(endpoint)
+                response = await client.get(
+                    endpoint, params={"limit": 10000}, headers=self.headers
+                )
                 response.raise_for_status()
                 
                 data = response.json()
@@ -112,6 +114,8 @@ class BackendClient:
                 
                 interactions = []
                 for interaction_data in interactions_list:
+                    if user_id and interaction_data.get("userId") != user_id:
+                        continue
                     try:
                         interaction = self._parse_interaction_from_dict(interaction_data)
                         interactions.append(interaction)
@@ -122,7 +126,7 @@ class BackendClient:
                 logger.info(f"Fetched {len(interactions)} interactions")
                 return interactions
                 
-        except httpx.RequestError as e:
+        except httpx.HTTPError as e:
             logger.error(f"Failed to fetch interactions from backend: {e}")
             return []
     
@@ -130,19 +134,19 @@ class BackendClient:
     def _parse_product_from_dict(data: Dict[str, Any], category: str) -> Product:
         """Parse product from backend response"""
         return Product(
-            id=data.get("id"),
+            id=data["id"],
             name=data.get("name", ""),
             description=data.get("description", ""),
             price=float(data.get("price", 0)),
             category=category,
-            brand=data.get("brand", ""),
-            imageUrl=data.get("imageUrl", ""),
-            features=data.get("features"),
-            rating=float(data.get("rating", 0)),
-            review_count=int(data.get("review_count", 0)),
-            images=data.get("images", []),
-            has_3d_model=data.get("has3DModel", False),
-            ar_enabled=data.get("arEnabled", False)
+            brand=data.get("brand") or "",
+            imageUrl=data.get("imageUrl") or "",
+            features=data.get("features") if isinstance(data.get("features"), dict) else None,
+            rating=float(data.get("rating") or 0),
+            review_count=int(data.get("review_count") or 0),
+            images=data.get("images") or [],
+            has_3d_model=bool(data.get("has3DModel", False)),
+            ar_enabled=bool(data.get("arEnabled", False))
         )
     
     @staticmethod
@@ -153,33 +157,10 @@ class BackendClient:
             user_id=data.get("userId"),
             product_id=data.get("productId"),
             action=data.get("action"),
-            reward=float(data.get("reward", 0)),
+            reward=float(data.get("reward") or 0),
             context=data.get("context"),
-            created_at=data.get("createdAt", datetime.now().isoformat())
+            created_at=data.get("createdAt") or datetime.now().isoformat()
         )
-    
-    async def record_feedback(self, user_id: str, product_id: str, action: str) -> bool:
-        """Record user feedback to backend"""
-        try:
-            payload = {
-                "userId": user_id,
-                "productId": product_id,
-                "action": action,
-                "createdAt": datetime.now().isoformat()
-            }
-            
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                response = await client.post(
-                    f"{self.backend_url}/api/interactions/record",
-                    json=payload
-                )
-                response.raise_for_status()
-                logger.info(f"Recorded feedback: {user_id} -> {product_id} ({action})")
-                return True
-                
-        except httpx.RequestError as e:
-            logger.error(f"Failed to record feedback: {e}")
-            return False
     
     def get_product(self, product_id: str) -> Optional[Product]:
         """Get product from cache"""

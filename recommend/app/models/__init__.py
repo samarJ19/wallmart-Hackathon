@@ -1,6 +1,6 @@
 """Data models and schemas for the recommendation service"""
 from .data_models import Product, UserInteraction, UserPreferences, RecommendationResult
-from .schemas import FeedbackRequest, RecommendationQuery, ProductResponse, RecommendationResponse
+from .schemas import FeedbackRequest, RecommendationQuery, ProductResponse, RecommendationResponse, HealthResponse, StatsResponse
 
 __all__ = [
     "Product",
@@ -10,5 +10,7 @@ __all__ = [
     "FeedbackRequest",
     "RecommendationQuery",
     "ProductResponse",
-    "RecommendationResponse"
+    "RecommendationResponse",
+    "HealthResponse",
+    "StatsResponse"
 ]

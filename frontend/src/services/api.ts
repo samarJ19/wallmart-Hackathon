@@ -1,9 +1,10 @@
 import axios from 'axios';
 import { useAuth } from '@clerk/clerk-react';
+import { backendUrl } from '@/config';
 
 // 1. Simple Axios instance with base configuration
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000',
+  baseURL: backendUrl,
   timeout: 10000,
   headers: {
     'Content-Type': 'application/json',
@@ -31,7 +32,7 @@ export const useAuthenticatedAPI = () => {
 
   // Create an axios instance with automatic token injection
   const authenticatedAPI = axios.create({
-    baseURL: import.meta.env.VITE_BACKEND_URL || 'http://localhost:3000',
+    baseURL: backendUrl,
     timeout: 10000,
     headers: {
       'Content-Type': 'application/json',
